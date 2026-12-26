@@ -34,7 +34,7 @@ jobs:
           mkdir -p patrate gata; df -h . | tail -1; free -g | sed -n 2p
           gh release download proba -R "$R" -p catalog.json
           gh release download proba -R "$R" -p "$(jq -r '.pachete[]|select(.id=="relief").fisier' catalog.json)" -O relief.pmtiles
-          semn=$(jq -r --arg id "$ID" '.pachete[]|select(.id==$id).imagini // "-"' catalog.json)
+          semn=$(jq -r --arg id "$ID" '.pachete[]|select(.id==$id).imagini // "niciunul"' catalog.json)
           python3 "zapada/$PROGRAM" relief.pmtiles zapada/contur-romania.geojson patrate --publicat "$semn"
           if [ -e "patrate/$ID.pmtiles" ]; then mv "patrate/$ID.pmtiles" "patrate/$ID.semn" gata/; fi
           rm -f patrate/*.semn; du -sh patrate
