@@ -3,6 +3,8 @@ Aplicația este aceeași ca în APK; se schimbă doar locul hărților, care pe 
 import hashlib, json, os, pathlib, re, sys
 
 GITHUB = b"https://github.com/catalinscout/harta-montana-descarcari/releases/download/proba"
+# pachete care nu încap pe web; imaginile de vară vin acolo de la Google
+FARA_WEB = {"satelit"}
 LIMITA = 1_000_000_000  # cât acceptă GitHub Pages pentru un site
 
 sursa, site = map(pathlib.Path, sys.argv[1:3])
@@ -47,7 +49,9 @@ if not (site / "sw.js").exists():
 
 (site / "harti").mkdir(exist_ok=True)
 catalog = json.loads((sursa / "catalog.json").read_text())
-for nume, marime in [("catalog.json", None)] + [(p["fisier"], p["marime"]) for p in catalog["pachete"]]:
+catalog["pachete"] = [p for p in catalog["pachete"] if p["id"] not in FARA_WEB]
+(site / "harti" / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False))
+for nume, marime in [(p["fisier"], p["marime"]) for p in catalog["pachete"]]:
     if marime is not None and (sursa / nume).stat().st_size != marime:
         sys.exit(f"{nume}: mărimea nu corespunde cu catalogul")
     os.link(sursa / nume, site / "harti" / nume)
