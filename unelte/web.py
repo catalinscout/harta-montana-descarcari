@@ -1,0 +1,46 @@
+"""Face site-ul web din versiunea publicată în Releases: python3 -I unelte/web.py <fișierele descărcate> <site>
+Aplicația este aceeași ca în APK; se schimbă doar locul hărților, care pe web stau lângă ea, în harti/."""
+import hashlib, json, os, pathlib, sys
+
+GITHUB = b"https://github.com/catalinscout/harta-montana-descarcari/releases/download/proba"
+LIMITA = 1_000_000_000  # cât acceptă GitHub Pages pentru un site
+
+sursa, site = map(pathlib.Path, sys.argv[1:3])
+v = json.loads((sursa / "aplicatie.json").read_text())
+aplicatie = (sursa / v["fisier"]).read_bytes()
+if hashlib.sha256(aplicatie).hexdigest() != v["suma"]:
+    sys.exit(f"{v['fisier']}: suma nu corespunde")
+
+inlocuiri = 0
+for cale, inceput, marime in v["fisiere"]:
+    tinta = (site / cale).resolve()
+    if not tinta.is_relative_to(site.resolve()):
+        sys.exit(f"cale nepermisă: {cale}")
+    continut = aplicatie[inceput:inceput + marime]
+    if cale.endswith(".js"):
+        inlocuiri += continut.count(GITHUB)
+        continut = continut.replace(GITHUB, b"./harti")
+    tinta.parent.mkdir(parents=True, exist_ok=True)
+    tinta.write_bytes(continut)
+if not inlocuiri:
+    sys.exit("adresa hărților nu apare în aplicație; pe web nu s-ar încărca nicio hartă")
+
+# APK-ul nu are nevoie de sw.js; pe web, el face ca aplicația să pornească fără internet
+if not (site / "sw.js").exists():
+    fisiere = sorted(c for c, _, _ in v["fisiere"])
+    suma = hashlib.sha256(b"".join(c.encode() + (site / c).read_bytes() for c in fisiere)).hexdigest()[:12]
+    sw = pathlib.Path(__file__).with_name("sw.js").read_text()
+    (site / "sw.js").write_text(sw.replace("__VERSIUNE__", suma).replace(
+        "__FISIERE__", json.dumps(["./"] + [c for c in fisiere if c != "index.html"], ensure_ascii=False)))
+
+(site / "harti").mkdir(exist_ok=True)
+catalog = json.loads((sursa / "catalog.json").read_text())
+for nume, marime in [("catalog.json", None)] + [(p["fisier"], p["marime"]) for p in catalog["pachete"]]:
+    if marime is not None and (sursa / nume).stat().st_size != marime:
+        sys.exit(f"{nume}: mărimea nu corespunde cu catalogul")
+    os.link(sursa / nume, site / "harti" / nume)
+
+total = sum(f.stat().st_size for f in site.rglob("*") if f.is_file())
+print(f"versiunea {v['versiune']}, {total / 1e6:.0f} MB")
+if total > LIMITA:
+    sys.exit("site-ul depășește limita GitHub Pages de 1 GB")
