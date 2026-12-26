@@ -1,0 +1,24 @@
+name: Publică
+# Fișierele se pun pe ramura „intrare”, în bucati/ (cele mari tăiate: split -b 45M x x.), cu sumele în sume.txt. De aici ajung în Releases, „proba”.
+on:
+  push:
+    branches: [intrare]
+permissions:
+  contents: write
+concurrency: publica
+jobs:
+  publica:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir gata && cd bucati
+          for f in $(ls | sed 's/\.part-.*//' | sort -u); do if [ -e "$f" ]; then cp "$f" ../gata/; else cat "$f".part-* > "../gata/$f"; fi; done
+          cd ../gata && sha256sum -c ../sume.txt && ls -l
+      # întâi fișierele, la urmă listele: nimeni nu vede o listă care trimite la un fișier lipsă
+      - run: |
+          gh release view proba -R "$R" >/dev/null 2>&1 || gh release create proba -R "$R" --target main --title "Harta montană, versiunea de probă" --notes "Instalează harta-montana-proba.apk; hărțile se descarcă din aplicație."
+          cd gata
+          for f in $(ls | grep -v '\.json$'); do gh release upload proba "$f" -R "$R" --clobber; done
+          for f in $(ls | grep '\.json$'); do gh release upload proba "$f" -R "$R" --clobber; done
