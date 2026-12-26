@@ -27,7 +27,7 @@ jobs:
           gh release download proba -R "$R" -D fisiere -p 'aplicatie.json' -p 'catalog.json' -p '*.pmtiles'
           gh release download proba -R "$R" -D fisiere -p "$(jq -r .fisier fisiere/aplicatie.json)"
           python3 -I unelte/web.py fisiere site
-        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", GOOGLE_MAPS_WEB_KEY: "${{ secrets.GOOGLE_MAPS_WEB_KEY }}" }
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - uses: actions/deploy-pages@v4
