@@ -1,6 +1,6 @@
 """Face site-ul web din versiunea publicată în Releases: python3 -I unelte/web.py <fișierele descărcate> <site>
 Aplicația este aceeași ca în APK; se schimbă doar locul hărților, care pe web stau lângă ea, în harti/."""
-import hashlib, json, os, pathlib, sys
+import hashlib, json, os, pathlib, re, sys
 
 GITHUB = b"https://github.com/catalinscout/harta-montana-descarcari/releases/download/proba"
 LIMITA = 1_000_000_000  # cât acceptă GitHub Pages pentru un site
@@ -24,6 +24,18 @@ for cale, inceput, marime in v["fisiere"]:
     tinta.write_bytes(continut)
 if not inlocuiri:
     sys.exit("adresa hărților nu apare în aplicație; pe web nu s-ar încărca nicio hartă")
+
+# Cheia Google pentru satelit e vizibilă oricui în pagină; o apără restricția la adresele site-ului, din Google Cloud.
+cheie = os.environ.get("GOOGLE_MAPS_WEB_KEY", "").strip()
+if cheie:
+    if not re.fullmatch(r"[\w-]{20,100}", cheie):
+        sys.exit("GOOGLE_MAPS_WEB_KEY nu arată ca o cheie Google; verifică să fie copiată întreagă, fără alt text")
+    pagina = site / "index.html"
+    html = pagina.read_text()
+    if "<head>" not in html:
+        sys.exit("index.html nu are <head>, deci cheia Google nu are unde fi pusă")
+    pagina.write_text(html.replace("<head>", f'<head>\n<meta name="google-maps" content="{cheie}">', 1))
+print("satelit Google:", "da" if cheie else "nu, lipsește secretul GOOGLE_MAPS_WEB_KEY")
 
 # APK-ul nu are nevoie de sw.js; pe web, el face ca aplicația să pornească fără internet
 if not (site / "sw.js").exists():
