@@ -36,6 +36,6 @@ jobs:
       - if: github.event_name == 'schedule'
         run: |
           [ "$(date -u +%H)" = 04 ] || exit 0
-          for w in harta-verifica.yml iarna.yml; do
+          for w in harta-verifica.yml iarna.yml baza-activa.yml; do
             if [ "$(gh api "repos/$R/actions/workflows/$w" --jq .state)" = active ]; then gh api -X PUT "repos/$R/actions/workflows/$w/enable"; fi
           done
