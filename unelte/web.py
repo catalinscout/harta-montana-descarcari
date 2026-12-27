@@ -47,6 +47,9 @@ if not (site / "sw.js").exists():
     (site / "sw.js").write_text(sw.replace("__VERSIUNE__", suma).replace(
         "__FISIERE__", json.dumps(["./"] + [c for c in fisiere if c != "index.html"], ensure_ascii=False)))
 
+# linkul scurt de descărcare, map.carpatrek.com/apk; nu depinde de aplicație și sw.js îl ocolește
+(site / "apk.html").write_text(pathlib.Path(__file__).with_name("apk.html").read_text())
+
 (site / "harti").mkdir(exist_ok=True)
 catalog = json.loads((sursa / "catalog.json").read_text())
 catalog["pachete"] = [p for p in catalog["pachete"] if p["id"] not in FARA_WEB]

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Descarcă MA - MapApp</title>
+<meta name="description" content="Harta munților din România, pentru Android. Merge și fără semnal.">
+<meta property="og:title" content="Descarcă MA - MapApp">
+<meta property="og:description" content="Harta munților din România, pentru Android. Merge și fără semnal.">
+<meta property="og:image" content="https://map.carpatrek.com/previzualizare.jpg">
+<meta property="og:url" content="https://map.carpatrek.com/apk">
+<meta name="theme-color" content="#054163">
+<link rel="icon" href="/pictograma-192.png">
+<style>
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; padding: 24px; box-sizing: border-box; background: #054163; color: #fff; font: 17px/1.5 system-ui, sans-serif; text-align: center; }
+main { max-width: 340px; } img { border-radius: 22px; } h1 { font-size: 22px; margin: 18px 0 6px; } p { margin: 0 0 20px; }
+a { display: block; padding: 14px; border-radius: 12px; background: #B3D334; color: #054163; font-weight: 700; text-decoration: none; } a.alt { margin-top: 12px; background: none; border: 1px solid #ffffff80; color: #fff; }
+</style>
+</head>
+<body><main>
+<img src="/pictograma-192.png" width="96" height="96" alt="">
+<h1>MA - MapApp</h1>
+<p id="text">Descărcarea pornește singură. Când se termină, deschide fișierul și apasă „Instalează”.</p>
+<a id="apk" href="https://github.com/catalinscout/harta-montana-descarcari/releases/download/proba/CarpatrekMapApp.apk">Descarcă aplicația</a>
+<a class="alt" href="/">Deschide harta în browser</a>
+</main>
+<script>
+/* fișierul este doar pentru Android; pe iPhone și pe laptop nu se descarcă nimic singur */
+if (/Android/.test(navigator.userAgent)) location.href = document.getElementById("apk").href;
+else document.getElementById("text").textContent = "Aplicația este pentru Android. Pe iPhone și pe laptop, harta merge în browser.";
+</script>
+</body>
+</html>
