@@ -2,7 +2,10 @@ name: Iarna din satelit
 # De două ori pe zi, cât e sezon: caută imagini Sentinel-2 noi și reface „Iarnă” și „Iarnă satelit”. Fără imagini noi nu publică nimic.
 on:
   schedule:
+    # GitHub întârzie sau sare uneori ora programată; următoarele două sunt de rezervă și ies imediat dacă prima a reușit
     - cron: "40 5,17 * 1-6,10-12 *"
+    - cron: "23 7,19 * 1-6,10-12 *"
+    - cron: "37 9,21 * 1-6,10-12 *"
   workflow_dispatch:
   push:   # proba unei schimbări: face hărțile, dar nu le publică
     branches: [claude/project-thread-oqrpki]
@@ -12,7 +15,24 @@ permissions:
   actions: write   # pornește publicarea site-ului
 concurrency: iarna
 jobs:
+  rand:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { ruleaza: "${{ steps.r.outputs.ruleaza }}" }
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - id: r
+        run: |
+          reusite=0
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            de_la=$(date -u -d '5 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+            reusite=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/iarna.yml/runs?branch=main&status=success&created=>=$de_la" --jq .total_count)
+          fi
+          echo "reușite în ultimele 5 ore: $reusite"
+          if [ "$reusite" = 0 ]; then echo "ruleaza=da" >> "$GITHUB_OUTPUT"; fi
   harta:
+    needs: rand
+    if: needs.rand.outputs.ruleaza == 'da'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
@@ -43,7 +63,7 @@ jobs:
         with: { name: "${{ matrix.id }}", path: gata, if-no-files-found: ignore, retention-days: 2, compression-level: 0 }
   publica:
     needs: harta
-    if: "!cancelled() && github.event_name != 'push'"   # dacă una nu iese, cealaltă se publică
+    if: "!cancelled() && needs.harta.result != 'skipped' && github.event_name != 'push'"   # dacă una nu iese, cealaltă se publică
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env: { GH_TOKEN: "${{ github.token }}" }
