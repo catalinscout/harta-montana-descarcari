@@ -1,9 +1,15 @@
 name: Harta, de actualizat?
-# Întreabă dacă administratorul a cerut o hartă nouă sau dacă a început o lună fără ea. Fiind des, nu contează dacă GitHub sare o oră programată.
+# Întreabă dacă administratorul a cerut o hartă nouă sau dacă a început o lună fără ea.
+# GitHub întârzie cu ore sau sare pornirile programate (27 dec. 2026: niciuna din 10), deci întreabă și după iarnă și după fiecare publicare.
 on:
   schedule:
     - cron: "4,19,34,49 * * * *"
+  workflow_run:
+    workflows: ["Iarna din satelit", "Publică varianta web"]
+    types: [completed]
   workflow_dispatch:
+    inputs:
+      cheia: { description: "Verifică doar cheia HARTA_TOKEN, fără să pornească nimic", type: boolean, default: false }
 permissions:
   contents: read
   actions: write   # pornește harta.yml
@@ -15,7 +21,11 @@ jobs:
     env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
     steps:
       - uses: actions/checkout@v4
+      - if: inputs.cheia
+        run: python3 harta/cheia.py
+        env: { HARTA_TOKEN: "${{ secrets.HARTA_TOKEN }}", PRIVAT: catalinscout/harta-montana }
       - id: h
+        if: "!inputs.cheia"
         run: python3 harta/porneste.py
         # cheia publică a serverului, aceeași care se vede în aplicație
         env: { SERVER: "https://mkjyttmbzhahipxixfsv.supabase.co", CHEIE: "sb_publishable_86rRVyNmRCuK_neqKGuz8w_qdWx-vj0" }
