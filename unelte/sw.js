@@ -10,7 +10,7 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || e.request.headers.has("range")) return;
-  if (/\/(3d\.html|apk(\.html)?)$/.test(u.pathname)) return; // pagina 3D din cadru și linkul de descărcare: altfel ar primi aplicația însăși
+  if (/\/(3d\.html|apk(\.html)?|t(\.html)?)$/.test(u.pathname)) return; // pagina 3D din cadru și linkul de descărcare: altfel ar primi aplicația însăși
   e.respondWith((async () => {
     const c = await caches.open(NUME);
     const gasit = await c.match(e.request.mode === "navigate" ? "./" : e.request, { ignoreSearch: true });
