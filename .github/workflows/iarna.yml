@@ -29,7 +29,7 @@ jobs:
       - run: pip install -q rasterio==1.5.2 pillow==13.0.0 shapely numpy scipy pmtiles
       # pătratele de până acum; fără ele se refac din ultimele 35 de zile
       - uses: actions/cache@v4
-        with: { path: patrate, key: "${{ matrix.id }}-${{ hashFiles('zapada/*.py') }}-${{ github.run_id }}", restore-keys: "${{ matrix.id }}-${{ hashFiles('zapada/*.py') }}-" }
+        with: { path: patrate, key: "${{ matrix.id }}-${{ hashFiles('zapada/zapada_acum.py', format('zapada/{0}', matrix.program)) }}-${{ github.run_id }}", restore-keys: "${{ matrix.id }}-${{ hashFiles('zapada/zapada_acum.py', format('zapada/{0}', matrix.program)) }}-" }
       - run: |
           mkdir -p patrate gata; df -h . | tail -1; free -g | sed -n 2p
           gh release download proba -R "$R" -p catalog.json
@@ -55,3 +55,18 @@ jobs:
           if ! ls gata/*.pmtiles 2>/dev/null; then echo "nicio imagine nouă"; exit 0; fi
           python3 zapada/publica.py gata "$(date -u +%Y-%m-%d-%H)"
           gh workflow run web.yml -R "$GITHUB_REPOSITORY" --ref main
+  compara:   # doar la probă: în loc de publicare, diferența față de ce este publicat
+    needs: harta
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: gata, merge-multiple: true }
+      - run: |
+          pip install -q pillow==13.0.0 numpy pmtiles
+          gh release download proba -R "$GITHUB_REPOSITORY" -D publicat -p catalog.json
+          for f in $(jq -r '.pachete[]|select(.id=="zapada-acum" or .id=="iarna-satelit").fisier' publicat/catalog.json); do gh release download proba -R "$GITHUB_REPOSITORY" -D publicat -p "$f"; done
+          python3 zapada/compara.py gata publicat
