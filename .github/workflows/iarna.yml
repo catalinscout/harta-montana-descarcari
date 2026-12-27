@@ -2,10 +2,9 @@ name: Iarna din satelit
 # De două ori pe zi, cât e sezon: caută imagini Sentinel-2 noi și reface „Iarnă” și „Iarnă satelit”. Fără imagini noi nu publică nimic.
 on:
   schedule:
-    # GitHub întârzie sau sare uneori ora programată; următoarele două sunt de rezervă și ies imediat dacă prima a reușit
-    - cron: "40 5,17 * 1-6,10-12 *"
-    - cron: "23 7,19 * 1-6,10-12 *"
-    - cron: "37 9,21 * 1-6,10-12 *"
+    # GitHub întârzie orele programate, chiar și cu ore întregi. De aceea întreabă des, iar jobul „rand” lasă să treacă
+    # doar dacă ultima actualizare are peste 10 ore: ies cam două pe zi, oricât de târziu ar porni.
+    - cron: "23 */2 * 1-6,10-12 *"
   workflow_dispatch:
   push:   # proba unei schimbări: face hărțile, dar nu le publică
     branches: [claude/project-thread-oqrpki]
@@ -23,13 +22,16 @@ jobs:
     steps:
       - id: r
         run: |
-          reusite=0
+          facute=0
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            de_la=$(date -u -d '5 hours ago' +%Y-%m-%dT%H:%M:%SZ)
-            reusite=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/iarna.yml/runs?branch=main&status=success&created=>=$de_la" --jq .total_count)
+            de_la=$(date -u -d '10 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+            # rulările oprite aici sunt și ele „reușite”; se numără doar cele care au ajuns la publicare
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/iarna.yml/runs?branch=main&status=success&per_page=30&created=>=$de_la" --jq '.workflow_runs[].id'); do
+              facute=$((facute + $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[]|select(.name=="publica" and .conclusion=="success")]|length')))
+            done
           fi
-          echo "reușite în ultimele 5 ore: $reusite"
-          if [ "$reusite" = 0 ]; then echo "ruleaza=da" >> "$GITHUB_OUTPUT"; fi
+          echo "actualizări în ultimele 10 ore: $facute"
+          if [ "$facute" = 0 ]; then echo "ruleaza=da" >> "$GITHUB_OUTPUT"; fi
   harta:
     needs: rand
     if: needs.rand.outputs.ruleaza == 'da'
@@ -48,7 +50,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -q rasterio==1.5.2 pillow==13.0.0 shapely numpy scipy pmtiles
       # pătratele de până acum; fără ele se refac din ultimele 35 de zile
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with: { path: patrate, key: "${{ matrix.id }}-${{ hashFiles('zapada/zapada_acum.py', format('zapada/{0}', matrix.program)) }}-${{ github.run_id }}", restore-keys: "${{ matrix.id }}-${{ hashFiles('zapada/zapada_acum.py', format('zapada/{0}', matrix.program)) }}-" }
       - run: |
           mkdir -p patrate gata; df -h . | tail -1; free -g | sed -n 2p
@@ -59,6 +61,10 @@ jobs:
           if [ -e "patrate/$ID.pmtiles" ]; then mv "patrate/$ID.pmtiles" "patrate/$ID.semn" gata/; fi
           rm -f patrate/*.semn; du -sh patrate
         env: { ID: "${{ matrix.id }}", PROGRAM: "${{ matrix.program }}" }
+      # proba nu păstrează nimic: ar scoate pătratele rulărilor adevărate din cei 10 GB ai depozitului
+      - if: github.event_name != 'push'
+        uses: actions/cache/save@v4
+        with: { path: patrate, key: "${{ matrix.id }}-${{ hashFiles('zapada/zapada_acum.py', format('zapada/{0}', matrix.program)) }}-${{ github.run_id }}" }
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.id }}", path: gata, if-no-files-found: ignore, retention-days: 2, compression-level: 0 }
   publica:
