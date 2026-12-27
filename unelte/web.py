@@ -3,8 +3,8 @@ Aplicația este aceeași ca în APK; se schimbă doar locul hărților, care pe 
 import hashlib, json, os, pathlib, re, sys
 
 GITHUB = b"https://github.com/catalinscout/harta-montana-descarcari/releases/download/proba"
-# pachete care nu încap pe web; imaginile de vară vin acolo de la Google
-FARA_WEB = {"satelit"}
+# pachete care nu se pun pe web, dacă site-ul trece de limită
+FARA_WEB: set[str] = set()
 LIMITA = 1_000_000_000  # cât acceptă GitHub Pages pentru un site
 
 sursa, site = map(pathlib.Path, sys.argv[1:3])
