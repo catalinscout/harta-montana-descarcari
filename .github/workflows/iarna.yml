@@ -66,6 +66,7 @@ jobs:
     if: "!cancelled() && needs.harta.result != 'skipped' && github.event_name != 'push'"   # dacă una nu iese, cealaltă se publică
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency: catalog   # harta de bază scrie și ea în catalog.json
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
