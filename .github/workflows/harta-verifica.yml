@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
+    inputs:
+      cheia: { description: "Verifică doar cheia HARTA_TOKEN, fără să pornească nimic", type: boolean, default: false }
 permissions:
   contents: read
   actions: write   # pornește harta.yml
@@ -15,7 +17,11 @@ jobs:
     env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
     steps:
       - uses: actions/checkout@v4
+      - if: inputs.cheia
+        run: python3 harta/cheia.py
+        env: { HARTA_TOKEN: "${{ secrets.HARTA_TOKEN }}", PRIVAT: catalinscout/harta-montana }
       - id: h
+        if: "!inputs.cheia"
         run: python3 harta/porneste.py
         # cheia publică a serverului, aceeași care se vede în aplicație
         env: { SERVER: "https://mkjyttmbzhahipxixfsv.supabase.co", CHEIE: "sb_publishable_86rRVyNmRCuK_neqKGuz8w_qdWx-vj0" }
