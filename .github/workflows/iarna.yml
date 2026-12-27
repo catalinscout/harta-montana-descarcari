@@ -1,0 +1,72 @@
+name: Iarna din satelit
+# De două ori pe zi, cât e sezon: caută imagini Sentinel-2 noi și reface „Iarnă” și „Iarnă satelit”. Fără imagini noi nu publică nimic.
+on:
+  schedule:
+    - cron: "40 5,17 * 1-6,10-12 *"
+  workflow_dispatch:
+  push:   # proba unei schimbări: face hărțile, dar nu le publică
+    branches: [claude/project-thread-oqrpki]
+    paths: [zapada/**, .github/workflows/iarna.yml]
+permissions:
+  contents: write
+  actions: write   # pornește publicarea site-ului
+concurrency: iarna
+jobs:
+  harta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: zapada-acum, program: zapada_acum.py, procese: 3 }
+          - { id: iarna-satelit, program: foto_iarna.py, procese: 2 }
+    env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", PROCESE: "${{ matrix.procese }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q rasterio==1.5.2 pillow==13.0.0 shapely numpy scipy pmtiles
+      # pătratele de până acum; fără ele se refac din ultimele 35 de zile
+      - uses: actions/cache@v4
+        with: { path: patrate, key: "${{ matrix.id }}-${{ hashFiles('zapada/zapada_acum.py', format('zapada/{0}', matrix.program)) }}-${{ github.run_id }}", restore-keys: "${{ matrix.id }}-${{ hashFiles('zapada/zapada_acum.py', format('zapada/{0}', matrix.program)) }}-" }
+      - run: |
+          mkdir -p patrate gata; df -h . | tail -1; free -g | sed -n 2p
+          gh release download proba -R "$R" -p catalog.json
+          gh release download proba -R "$R" -p "$(jq -r '.pachete[]|select(.id=="relief").fisier' catalog.json)" -O relief.pmtiles
+          semn=$(jq -r --arg id "$ID" '.pachete[]|select(.id==$id).imagini // "niciunul"' catalog.json)
+          python3 "zapada/$PROGRAM" relief.pmtiles zapada/contur-romania.geojson patrate --publicat "$semn"
+          if [ -e "patrate/$ID.pmtiles" ]; then mv "patrate/$ID.pmtiles" "patrate/$ID.semn" gata/; fi
+          rm -f patrate/*.semn; du -sh patrate
+        env: { ID: "${{ matrix.id }}", PROGRAM: "${{ matrix.program }}" }
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.id }}", path: gata, if-no-files-found: ignore, retention-days: 2, compression-level: 0 }
+  publica:
+    needs: harta
+    if: "!cancelled() && github.event_name != 'push'"   # dacă una nu iese, cealaltă se publică
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: gata, merge-multiple: true }
+      - run: |
+          if ! ls gata/*.pmtiles 2>/dev/null; then echo "nicio imagine nouă"; exit 0; fi
+          python3 zapada/publica.py gata "$(date -u +%Y-%m-%d-%H)"
+          gh workflow run web.yml -R "$GITHUB_REPOSITORY" --ref main
+  compara:   # doar la probă: în loc de publicare, diferența față de ce este publicat
+    needs: harta
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: gata, merge-multiple: true }
+      - run: |
+          pip install -q pillow==13.0.0 numpy pmtiles
+          gh release download proba -R "$GITHUB_REPOSITORY" -D publicat -p catalog.json
+          for f in $(jq -r '.pachete[]|select(.id=="zapada-acum" or .id=="iarna-satelit").fisier' publicat/catalog.json); do gh release download proba -R "$GITHUB_REPOSITORY" -D publicat -p "$f"; done
+          python3 zapada/compara.py gata publicat
