@@ -1,0 +1,35 @@
+name: Harta de bază
+# Harta nouă din OSM: o construiește depozitul privat, aici se verifică și se publică. O pornește harta-verifica.yml.
+# Starea ei se vede în aplicație, la Administrare, Harta.
+run-name: "Harta de bază: ${{ inputs.motiv }}"
+on:
+  workflow_dispatch:
+    inputs:
+      motiv: { description: "de ce", type: string, default: "de mână" }
+permissions:
+  contents: write
+  actions: write   # pornește publicarea site-ului
+concurrency: harta
+jobs:
+  construieste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 harta/construieste.py gata
+        env: { GH_TOKEN: "${{ secrets.HARTA_TOKEN }}", PRIVAT: catalinscout/harta-montana }
+      - uses: actions/upload-artifact@v4
+        with: { name: harta, path: gata, retention-days: 2, compression-level: 0 }
+  publica:
+    needs: construieste
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: catalog   # iarna scrie și ea în catalog.json
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: harta, path: gata }
+      - run: |
+          python3 harta/publica.py gata "$(date -u +%Y-%m-%d-%H)"
+          gh workflow run web.yml -R "$GITHUB_REPOSITORY" --ref main
