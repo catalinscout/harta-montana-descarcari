@@ -4,6 +4,8 @@ import hashlib, json, os, re, subprocess, sys, time
 D, V = sys.argv[1:3]; R = os.environ["GITHUB_REPOSITORY"]; B = 8 * 1024 * 1024; IDURI = ("baza", "retea"); PASTREZ = 1
 SITE = 975_000_000              # cât pot avea toate hărțile: site-ul are cel mult 1 GB, iar aplicația are și ea loc în el
 CRESTERE = (.95, 1.12)          # față de harta publicată; dincolo de atât e o greșeală, nu o lună de modificări în OSM
+# Rețeaua din 2026-12-26 avea și drumuri de peste graniță, pe care extrasul Geofabrik nu le are: prima înlocuire iese cu ~12% mai mică (măsurat).
+CRESTERE_DE_LA = {("retea", "2026-12-26"): (.86, 1.12)}
 
 def gh(*a):
     for i in range(4):
@@ -18,7 +20,8 @@ for id in IDURI:   # întâi toate verificările, apoi prima publicare
     f = f"{D}/{id}.pmtiles"; marime, vechi = os.path.getsize(f), acum[id]["marime"]
     with open(f, "rb") as h: intreg, sume = hashlib.sha256(), []; [(intreg.update(b), sume.append(hashlib.sha256(b).hexdigest())) for b in iter(lambda: h.read(B), b"")]
     if intreg.hexdigest() != info["sume"][id]: sys.exit(f"{id}: suma nu corespunde cu harta construită")
-    if not CRESTERE[0] < marime / vechi < CRESTERE[1]: sys.exit(f"{id}: {marime} octeți față de {vechi}; se verifică de om, nu se publică singură")
+    jos, sus = CRESTERE_DE_LA.get((id, acum[id]["versiune"]), CRESTERE)
+    if not jos < marime / vechi < sus: sys.exit(f"{id}: {marime} octeți față de {vechi}; se verifică de om, nu se publică singură")
     noi[id] = {"versiune": V, "fisier": f"CarpatrekMapApp-{id}-{V}.pmtiles", "marime": marime, "bucata": B, "sume": sume, **({"osm": info["osm"]} if info.get("osm") else {})}
 total = sum(noi.get(i, p)["marime"] for i, p in acum.items())
 if total > SITE: sys.exit(f"hărțile ar avea {total / 1e6:.0f} MB, nu mai încap pe site")
