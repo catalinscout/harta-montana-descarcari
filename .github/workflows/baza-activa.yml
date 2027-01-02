@@ -1,0 +1,23 @@
+name: Ține baza activă
+# Supabase gratuit oprește un proiect nefolosit circa 7 zile. O dată la 5 zile se citește puțin din bază (cerut de CăTă, 27 dec. 2026).
+# GitHub întârzie sau sare unele porniri programate, de aceea sunt trei ore în aceeași zi; fiecare face doar câteva citiri.
+on:
+  schedule:
+    - cron: "11 3,11,19 */5 * *"
+  workflow_dispatch:
+permissions:
+  actions: write   # ca programul să nu fie oprit de GitHub după 60 de zile fără modificări în depozit
+jobs:
+  citeste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # cheia publică a serverului, aceeași care se vede în aplicație; deschide doar ce vede oricine
+    env: { S: "https://mkjyttmbzhahipxixfsv.supabase.co/rest/v1", K: "sb_publishable_86rRVyNmRCuK_neqKGuz8w_qdWx-vj0" }
+    steps:
+      - run: |
+          c() { curl -fsS --retry 5 --retry-delay 20 --retry-all-errors -H "apikey: $K" "$@" -o /dev/null -w "%{http_code} %{url_effective}\n"; }
+          c -X POST -H "content-type: application/json" -d "{}" "$S/rpc/harta_ceruta"
+          c "$S/partajari?select=id&limit=5"
+          c -X POST -H "content-type: application/json" -d '{}' "$S/rpc/rolurile"
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/baza-activa.yml/enable"
+        env: { GH_TOKEN: "${{ github.token }}" }

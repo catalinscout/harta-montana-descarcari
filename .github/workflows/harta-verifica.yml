@@ -1,0 +1,41 @@
+name: Harta, de actualizat?
+# Întreabă dacă administratorul a cerut o hartă nouă sau dacă a început o lună fără ea.
+# GitHub întârzie cu ore sau sare pornirile programate (27 dec. 2026: niciuna din 10), deci întreabă și după iarnă și după fiecare publicare.
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+  workflow_run:
+    workflows: ["Iarna din satelit", "Publică varianta web"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      cheia: { description: "Verifică doar cheia HARTA_TOKEN, fără să pornească nimic", type: boolean, default: false }
+permissions:
+  contents: read
+  actions: write   # pornește harta.yml
+concurrency: harta-verifica
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - if: inputs.cheia
+        run: python3 harta/cheia.py
+        env: { HARTA_TOKEN: "${{ secrets.HARTA_TOKEN }}", PRIVAT: catalinscout/harta-montana }
+      - id: h
+        if: "!inputs.cheia"
+        run: python3 harta/porneste.py
+        # cheia publică a serverului, aceeași care se vede în aplicație
+        env: { SERVER: "https://mkjyttmbzhahipxixfsv.supabase.co", CHEIE: "sb_publishable_86rRVyNmRCuK_neqKGuz8w_qdWx-vj0" }
+      - if: steps.h.outputs.motiv
+        run: gh workflow run harta.yml -R "$R" --ref main -f motiv="$MOTIV"
+        env: { MOTIV: "${{ steps.h.outputs.motiv }}" }
+      # GitHub oprește programele orare după 60 de zile fără modificări în depozit; repornirea zilnică ia numărătoarea de la capăt. Cel oprit de mână rămâne oprit.
+      - if: github.event_name == 'schedule'
+        run: |
+          [ "$(date -u +%H)" = 04 ] || exit 0
+          for w in harta-verifica.yml iarna.yml baza-activa.yml; do
+            if [ "$(gh api "repos/$R/actions/workflows/$w" --jq .state)" = active ]; then gh api -X PUT "repos/$R/actions/workflows/$w/enable"; fi
+          done
